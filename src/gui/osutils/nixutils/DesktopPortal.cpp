@@ -20,7 +20,9 @@
 #include "xdp_request.h"
 #include "xdp_session.h"
 
+#include <QDBusAbstractInterface>
 #include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDebug>
 #include <QRandomGenerator>
 #include <QTimer>
@@ -28,6 +30,16 @@
 namespace
 {
     constexpr int s_portalRequestTimeoutMs = 30000;
+
+    // During logout the portal may already have stopped. A new instance cannot
+    // close the old handle, so cleanup must not activate it on the session bus.
+    void closeWithoutActivation(const QDBusAbstractInterface& handle)
+    {
+        auto message = QDBusMessage::createMethodCall(
+            handle.service(), handle.path(), handle.interface(), QStringLiteral("Close"));
+        message.setAutoStartService(false);
+        handle.connection().send(message);
+    }
 } // namespace
 
 DesktopPortal::DesktopPortal(QObject* parent)
@@ -47,7 +59,7 @@ void DesktopPortal::closeSession()
     }
 
     disconnect(m_session, nullptr, this, nullptr);
-    m_session->Close();
+    closeWithoutActivation(*m_session);
     m_session->deleteLater();
     m_session = nullptr;
 }
@@ -86,7 +98,7 @@ QString DesktopPortal::portalRequest(const std::function<void(uint, const QVaria
     timer->setSingleShot(true);
     connect(timer, &QTimer::timeout, req, [req]() {
         qWarning() << "DesktopPortal::portalRequest: timed out waiting for portal response, closing request";
-        req->Close();
+        closeWithoutActivation(*req);
         req->deleteLater();
     });
     connect(req, &OrgFreedesktopPortalRequestInterface::Response, timer, &QTimer::stop);
