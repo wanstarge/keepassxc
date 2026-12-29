@@ -1,0 +1,4 @@
+[submodule "browser-extension"]
+	path = browser-extension
+	url = ../keepassxc-browser.git
+	branch = personal/firefox-signed

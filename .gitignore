@@ -1,3 +1,12 @@
+# Local workspace: never publish installed/test builds or private user data.
+/dist/
+/sandbox/
+/data/
+/*.log
+/*.kdbx
+/*.keyx
+/*.pem
+
 CMakeLists.txt.*
 build*/
 cmake-build-*/
