@@ -25,7 +25,9 @@
 #include "crypto/Crypto.h"
 #include "gui/UrlTools.h"
 
+#include <QJsonArray>
 #include <QJsonObject>
+#include <QStringList>
 #include <QTest>
 
 #include <botan/sodium.h>
@@ -237,6 +239,16 @@ void TestBrowser::testIncrementNonce()
     const QString invalidNonce = "dGVzdHN0cmluZw==";
     result = browserMessageBuilder()->incrementNonce(invalidNonce);
     QVERIFY(result.isEmpty());
+}
+
+void TestBrowser::testGetStringListFromJsonArray()
+{
+    const QJsonArray array = {QString("first"), QString("second")};
+    const QJsonArray mixedArray = {1, 2.2, QString()};
+
+    QCOMPARE(browserMessageBuilder()->getStringListFromJsonArray(array), QStringList({"first", "second"}));
+    QCOMPARE(browserMessageBuilder()->getStringListFromJsonArray(mixedArray), QStringList({""}));
+    QVERIFY(browserMessageBuilder()->getStringListFromJsonArray({}).isEmpty());
 }
 
 void TestBrowser::testBuildResponse()

@@ -1,5 +1,5 @@
 /*
- *  Copyright (C) 2024 KeePassXC Team <team@keepassxc.org>
+ *  Copyright (C) 2026 KeePassXC Team <team@keepassxc.org>
  *
  *  This program is free software: you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
@@ -33,6 +33,7 @@ BrowserPasskeysClient* BrowserPasskeysClient::instance()
 // https://www.w3.org/TR/2019/REC-webauthn-1-20190304/#createCredential
 int BrowserPasskeysClient::getCredentialCreationOptions(const QJsonObject& publicKeyOptions,
                                                         const QString& origin,
+                                                        const QStringList& relatedOrigins,
                                                         QJsonObject* result) const
 {
     if (!result || publicKeyOptions.isEmpty()) {
@@ -41,14 +42,14 @@ int BrowserPasskeysClient::getCredentialCreationOptions(const QJsonObject& publi
 
     // Check validity of some basic values
     const auto checkResultError = passkeyUtils()->checkLimits(publicKeyOptions);
-    if (checkResultError > 0) {
+    if (checkResultError != PASSKEYS_SUCCESS) {
         return checkResultError;
     }
 
     // Get effective domain
     QString effectiveDomain;
     const auto effectiveDomainResponse = passkeyUtils()->getEffectiveDomain(origin, &effectiveDomain);
-    if (effectiveDomainResponse > 0) {
+    if (effectiveDomainResponse != PASSKEYS_SUCCESS) {
         return effectiveDomainResponse;
     }
 
@@ -56,7 +57,8 @@ int BrowserPasskeysClient::getCredentialCreationOptions(const QJsonObject& publi
     QString rpId;
     const auto rpName = publicKeyOptions["rp"]["name"].toString();
     const auto rpIdResponse = passkeyUtils()->validateRpId(publicKeyOptions["rp"]["id"], effectiveDomain, &rpId);
-    if (rpIdResponse > 0) {
+    if (rpIdResponse != PASSKEYS_SUCCESS
+        && !passkeyUtils()->validateRelatedRpId(publicKeyOptions["rp"]["id"], origin, relatedOrigins, &rpId)) {
         return rpIdResponse;
     }
 
@@ -119,13 +121,14 @@ int BrowserPasskeysClient::getCredentialCreationOptions(const QJsonObject& publi
     credentialCreationOptions["userVerification"] = isUserVerificationRequired;
 
     *result = credentialCreationOptions;
-    return 0;
+    return PASSKEYS_SUCCESS;
 }
 
 // Use an existing credential
 // https://www.w3.org/TR/2019/REC-webauthn-1-20190304/#getAssertion
 int BrowserPasskeysClient::getAssertionOptions(const QJsonObject& publicKeyOptions,
                                                const QString& origin,
+                                               const QStringList& relatedOrigins,
                                                QJsonObject* result) const
 {
     if (!result || publicKeyOptions.isEmpty()) {
@@ -135,14 +138,15 @@ int BrowserPasskeysClient::getAssertionOptions(const QJsonObject& publicKeyOptio
     // Get effective domain
     QString effectiveDomain;
     const auto effectiveDomainResponse = passkeyUtils()->getEffectiveDomain(origin, &effectiveDomain);
-    if (effectiveDomainResponse > 0) {
+    if (effectiveDomainResponse != PASSKEYS_SUCCESS) {
         return effectiveDomainResponse;
     }
 
     // Validate RP ID
     QString rpId;
     const auto rpIdResponse = passkeyUtils()->validateRpId(publicKeyOptions["rpId"], effectiveDomain, &rpId);
-    if (rpIdResponse > 0) {
+    if (rpIdResponse != PASSKEYS_SUCCESS
+        && !passkeyUtils()->validateRelatedRpId(publicKeyOptions["rpId"], origin, relatedOrigins, &rpId)) {
         return rpIdResponse;
     }
 
@@ -171,5 +175,5 @@ int BrowserPasskeysClient::getAssertionOptions(const QJsonObject& publicKeyOptio
     assertionOptions["userVerification"] = isUserVerificationRequired;
 
     *result = assertionOptions;
-    return 0;
+    return PASSKEYS_SUCCESS;
 }
